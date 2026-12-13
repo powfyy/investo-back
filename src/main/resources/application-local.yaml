@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/investo_db
+    username: investo_admin
+    password: pass
+
+  liquibase:
+    enabled: false

@@ -1,0 +1,20 @@
+# Docker-compose для локальной разработки. Содержит необходимые для запуска сервисы.
+version: '3.9'
+name: investo-back-module
+services:
+
+  postgres:
+    image: postgres:15.3
+    container_name: investo-postgres
+    environment:
+      - TZ=Europe/Moscow
+      - POSTGRES_PASSWORD=pass
+      - POSTGRES_USER=investo_admin
+      - POSTGRES_DB=investo_db
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - 127.0.0.1:5432:5432
+
+volumes:
+  db_data:
