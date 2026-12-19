@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <include file="0.1/2026-12-19-1-create-portfolio-tables.xml" relativeToChangelogFile="true"/>
+    <include file="0.1/2026-12-19-2-create-refresh-tokens.xml" relativeToChangelogFile="true"/>
+
+</databaseChangeLog>

@@ -15,3 +15,11 @@ spring:
       ddl-auto: validate
   liquibase:
     enabled: true
+    change-log: classpath:/db/changelog/db.changelog-master.xml
+
+auth:
+  issuer: ${JWT_ISSUER_URI:http://localhost:8080}
+  audience: ${JWT_AUDIENCE:investo}
+  private-key: ${JWT_PRIVATE_KEY}
+  access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:1h}
+  refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:7d}

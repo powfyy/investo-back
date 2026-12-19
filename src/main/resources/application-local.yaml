@@ -5,4 +5,11 @@ spring:
     password: pass
 
   liquibase:
-    enabled: false
+    enabled: true
+
+auth:
+    issuer: http://localhost:8080
+    audience: investo
+    private-key: ${JWT_PRIVATE_KEY:file:./local/jwt.pem}
+    access-token-ttl: 1h
+    refresh-token-ttl: 2h
