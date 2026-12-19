@@ -1,17 +1,17 @@
 package com.github.powfyy.investo;
 
 import com.tngtech.archunit.core.domain.JavaModifier;
-import com.github.powfyy.investo.portfolio.internal.entity.PortfolioEntity;
-import com.github.powfyy.investo.portfolio.internal.instrument.entity.InstrumentEntity;
+import com.github.powfyy.investo.portfolio.internal.entity.portfolio.PortfolioEntity;
+import com.github.powfyy.investo.portfolio.internal.entity.instrument.InstrumentEntity;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-class ModularityTest {
+public class ModularityTest {
 
     @Test
-    void verifyModuleBoundaries() {
+    public void verifyModuleBoundaries() {
         var modules = ApplicationModules.of(InvestoApplication.class);
         modules.verify();
         modules.forEach(module -> {

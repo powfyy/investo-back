@@ -6,21 +6,31 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity, byte[]> {
 
+    public boolean existsByTokenHashAndUserIdAndExpiresAtAfter(byte[] tokenHash, UUID userId, Instant now);
+
+    @Query("select t.userId from RefreshTokenEntity t where t.tokenHash = :tokenHash")
+    public Optional<UUID> owner(byte[] tokenHash);
+
+    @Modifying
+    @Query("delete from RefreshTokenEntity t where t.userId = :userId")
+    public void revokeAll(UUID userId);
+
     @Modifying
     @Query("delete from RefreshTokenEntity t where t.userId = :userId and t.expiresAt <= CURRENT_TIMESTAMP")
-    void deleteExpired(UUID userId);
+    public void deleteExpired(UUID userId);
 
     @Modifying
     @NativeQuery("""
         insert into refresh_tokens (user_id, token_hash, expires_at)
         values (:userId, :tokenHash, now() + :ttlMillis * interval '1 millisecond')
         """)
-    void insert(UUID userId, byte[] tokenHash, long ttlMillis);
+    public void insert(UUID userId, byte[] tokenHash, long ttlMillis);
 
     // DELETE RETURNING позволяет только одному из параллельных запросов получить user_id.
     @NativeQuery("""
@@ -31,9 +41,9 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity
         )
         select user_id from consumed
         """)
-    Optional<UUID> consume(byte[] tokenHash);
+    public Optional<UUID> consume(byte[] tokenHash);
 
     @Modifying
     @Query("delete from RefreshTokenEntity t where t.tokenHash = :tokenHash")
-    void revoke(byte[] tokenHash);
+    public void revoke(byte[] tokenHash);
 }

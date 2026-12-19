@@ -16,14 +16,14 @@ import java.util.UUID;
 
 /** Выпускает подписанные JWT для доступа к API. */
 @Service
-class TokenService {
+public class TokenService {
 
     private final NimbusJwtEncoder encoder;
     private final String issuer;
     private final String audience;
     private final Duration accessTokenTtl;
 
-    TokenService(RSAKey key,
+    public TokenService(RSAKey key,
                  @Value("${auth.issuer}") String issuer,
                  @Value("${auth.audience}") String audience,
                  @Value("${auth.access-token-ttl}") Duration accessTokenTtl) {
@@ -37,13 +37,13 @@ class TokenService {
     }
 
     /** Записывает идентификатор пользователя в поле {@code sub}, а уникальный идентификатор JWT в {@code jti}. */
-    String accessToken(UUID userId) {
+    public String accessToken(UUID userId, String sessionId) {
         var now = Instant.now();
         var claims = JwtClaimsSet.builder()
             .issuer(issuer)
             .audience(List.of(audience))
             .subject(userId.toString())
-            .id(UUID.randomUUID().toString())
+            .id(sessionId)
             .issuedAt(now)
             .expiresAt(now.plus(accessTokenTtl))
             .build();

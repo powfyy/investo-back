@@ -11,7 +11,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
-/** Управляет регистрацией, входом, обновлением токенов и выходом пользователя. */
+/**
+ * Управляет регистрацией, входом, обновлением токенов и выходом пользователя.
+ */
 @Service
 public class AuthService {
 
@@ -21,7 +23,7 @@ public class AuthService {
     private final RefreshTokenService refreshTokens;
     private final String dummyHash;
 
-    AuthService(UserApi users, PasswordEncoder passwords, TokenService tokens, RefreshTokenService refreshTokens) {
+    public AuthService(UserApi users, PasswordEncoder passwords, TokenService tokens, RefreshTokenService refreshTokens) {
         this.users = users;
         this.passwords = passwords;
         this.tokens = tokens;
@@ -45,6 +47,7 @@ public class AuthService {
      * Выдаёт токены только активному пользователю с верным паролем.
      * Для неизвестного адреса проверяет пароль по фиктивному хешу, чтобы сократить разницу во времени ответа.
      */
+    @Transactional
     public TokensDto login(String email, String password) {
         var account = users.findCredentials(email);
         boolean matches = passwords.matches(password, account.map(UserCredentials::passwordHash).orElse(dummyHash));
@@ -54,22 +57,42 @@ public class AuthService {
         return issuePair(account.get().id());
     }
 
-    /** В одной транзакции заменяет токен обновления новой парой после проверки активности пользователя. */
+    /**
+     * В одной транзакции заменяет токен обновления новой парой после проверки активности пользователя.
+     */
     @Transactional
     public TokensDto refresh(String refreshToken) {
-        UUID userId = refreshTokens.consume(refreshToken);
-        if (!users.isActive(userId)) {
+        // Порядок блокировок совпадает со сменой пароля: сначала пользователь, затем токен.
+        UUID userId = refreshTokens.owner(refreshToken);
+        if (users.lockActive(userId).isEmpty() || !userId.equals(refreshTokens.consume(refreshToken))) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
         return issuePair(userId);
     }
 
-    /** Отзывает токен обновления. Выданный JWT остаётся действительным до истечения срока. */
+    @Transactional
+    public void changePassword(UUID userId, String currentPassword, String newPassword) {
+        var account = users.lockActive(userId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (!passwords.matches(currentPassword, account.passwordHash())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (newPassword.equals(currentPassword)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Новый пароль совпадает с текущим");
+        }
+        users.updatePassword(userId, passwords.encode(newPassword));
+        refreshTokens.revokeAll(userId);
+    }
+
+    /**
+     * Завершает сессию, отзывая оба токена.
+     */
     public void logout(String refreshToken) {
         refreshTokens.revoke(refreshToken);
     }
 
     private TokensDto issuePair(UUID userId) {
-        return new TokensDto(tokens.accessToken(userId), refreshTokens.issue(userId));
+        String refresh = refreshTokens.issue(userId);
+        return new TokensDto(tokens.accessToken(userId, RefreshTokenService.sessionId(refresh)), refresh);
     }
 }

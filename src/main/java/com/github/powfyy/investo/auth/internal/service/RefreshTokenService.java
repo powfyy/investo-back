@@ -18,13 +18,13 @@ import java.util.UUID;
 /** Управляет одноразовыми токенами обновления. В базе хранит только их хеши SHA-256. */
 @Service
 @Transactional
-class RefreshTokenService {
+public class RefreshTokenService {
 
     private final SecureRandom random = new SecureRandom();
     private final RefreshTokenRepository tokens;
     private final Duration ttl;
 
-    RefreshTokenService(RefreshTokenRepository tokens, @Value("${auth.refresh-token-ttl}") Duration ttl) {
+    public RefreshTokenService(RefreshTokenRepository tokens, @Value("${auth.refresh-token-ttl}") Duration ttl) {
         if (ttl.toSeconds() < 1) {
             throw new IllegalArgumentException("Refresh token lifetime must be at least one second");
         }
@@ -33,7 +33,7 @@ class RefreshTokenService {
     }
 
     /** Удаляет просроченные токены пользователя и выдаёт новый случайный токен. */
-    String issue(UUID userId) {
+    public String issue(UUID userId) {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -47,14 +47,28 @@ class RefreshTokenService {
      *
      * @throws ResponseStatusException с кодом 401, если токен отсутствует или просрочен
      */
-    UUID consume(String token) {
+    public UUID consume(String token) {
         return tokens.consume(hash(token))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
+    public UUID owner(String token) {
+        return tokens.owner(hash(token))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+    }
+
+    public void revokeAll(UUID userId) {
+        tokens.revokeAll(userId);
+    }
+
     /** Удаляет токен, если он ещё существует. Повторный отзыв допустим. */
-    void revoke(String token) {
+    public void revoke(String token) {
         tokens.revoke(hash(token));
+    }
+
+    // Хеш случайного 256-битного токена связывает JWT с записью сессии без передачи самого токена.
+    public static String sessionId(String token) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(hash(token));
     }
 
     private static byte[] hash(String token) {

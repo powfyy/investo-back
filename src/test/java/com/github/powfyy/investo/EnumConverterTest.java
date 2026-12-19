@@ -2,10 +2,10 @@ package com.github.powfyy.investo;
 
 import com.github.powfyy.investo.portfolio.internal.entity.enumeration.TransactionType;
 import com.github.powfyy.investo.portfolio.internal.entity.enumeration.converter.TransactionTypeConverter;
-import com.github.powfyy.investo.portfolio.internal.instrument.entity.enumeration.DividendStatus;
-import com.github.powfyy.investo.portfolio.internal.instrument.entity.enumeration.InstrumentType;
-import com.github.powfyy.investo.portfolio.internal.instrument.entity.enumeration.converter.DividendStatusConverter;
-import com.github.powfyy.investo.portfolio.internal.instrument.entity.enumeration.converter.InstrumentTypeConverter;
+import com.github.powfyy.investo.portfolio.internal.entity.enumeration.DividendStatus;
+import com.github.powfyy.investo.portfolio.internal.entity.enumeration.InstrumentType;
+import com.github.powfyy.investo.portfolio.internal.entity.enumeration.converter.DividendStatusConverter;
+import com.github.powfyy.investo.portfolio.internal.entity.enumeration.converter.InstrumentTypeConverter;
 import jakarta.persistence.AttributeConverter;
 import org.junit.jupiter.api.Test;
 
@@ -13,10 +13,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-class EnumConverterTest {
+public class EnumConverterTest {
 
     @Test
-    void convertersMatchSchema() {
+    public void convertersMatchSchema() {
         check(new InstrumentTypeConverter(), InstrumentType.values(), 3);
         check(new TransactionTypeConverter(), TransactionType.values(), 14);
         check(new DividendStatusConverter(), DividendStatus.values(), 5);

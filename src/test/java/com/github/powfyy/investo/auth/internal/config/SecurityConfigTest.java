@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(SecurityConfigTest.TestController.class)
 @Import({SecurityConfig.class, SecurityConfigTest.TestController.class})
-class SecurityConfigTest {
+public class SecurityConfigTest {
 
     @Autowired
     private MockMvc mvc;
@@ -28,7 +28,7 @@ class SecurityConfigTest {
     private JwtDecoder decoder;
 
     @Test
-    void rejectsMissingOrInvalidToken() throws Exception {
+    public void rejectsMissingOrInvalidToken() throws Exception {
         when(decoder.decode("invalid")).thenThrow(new BadJwtException("Invalid JWT"));
 
         mvc.perform(post("/test")).andExpect(status().isUnauthorized());
@@ -37,7 +37,7 @@ class SecurityConfigTest {
     }
 
     @Test
-    void acceptsBearerTokenWithoutCreatingSession() throws Exception {
+    public void acceptsBearerTokenWithoutCreatingSession() throws Exception {
         when(decoder.decode("valid")).thenReturn(Jwt.withTokenValue("valid")
             .header("alg", "RS256").subject("user").build());
 
@@ -47,9 +47,9 @@ class SecurityConfigTest {
     }
 
     @RestController
-    static class TestController {
+    public static class TestController {
         @PostMapping("/test")
-        void test() {
+        public void test() {
         }
     }
 }

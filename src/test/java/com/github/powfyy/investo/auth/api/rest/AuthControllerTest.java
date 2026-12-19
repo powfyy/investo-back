@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(AuthController.class)
 @Import(SecurityConfig.class)
 @ExtendWith(OutputCaptureExtension.class)
-class AuthControllerTest {
+public class AuthControllerTest {
 
     @Autowired
     private MockMvc mvc;
@@ -38,7 +38,7 @@ class AuthControllerTest {
     private JwtDecoder decoder;
 
     @Test
-    void rejectsShortPasswordWithoutLoggingIt(CapturedOutput output) throws Exception {
+    public void rejectsShortPasswordWithoutLoggingIt(CapturedOutput output) throws Exception {
         var result = mvc.perform(post("/auth/register").contentType(APPLICATION_JSON)
                 .content("""
                     {"email":"user@example.org","password":"shortSecret"}
@@ -51,7 +51,7 @@ class AuthControllerTest {
     }
 
     @Test
-    void preservesServiceStatus() throws Exception {
+    public void preservesServiceStatus() throws Exception {
         when(auth.refresh("expired")).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         mvc.perform(post("/auth/refresh").contentType(APPLICATION_JSON).content("{\"refreshToken\":\"expired\"}"))
             .andExpect(status().isUnauthorized())
@@ -59,7 +59,7 @@ class AuthControllerTest {
     }
 
     @Test
-    void hidesInternalErrorDetails() throws Exception {
+    public void hidesInternalErrorDetails() throws Exception {
         when(auth.refresh("valid")).thenThrow(new IllegalStateException("internal details"));
         mvc.perform(post("/auth/refresh").contentType(APPLICATION_JSON).content("{\"refreshToken\":\"valid\"}"))
             .andExpect(status().isInternalServerError())
