@@ -1,0 +1,565 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="db/changelog/0.1/001-portfolio.sql">
+
+    <changeSet id="001-portfolio-schema" author="investo" dbms="postgresql">
+        <!-- Сохраняем совместимость с уже выполненной SQL-миграцией. -->
+        <validCheckSum>9:0af853a05bb821d7333dbc3539d374c1</validCheckSum>
+
+        <createTable tableName="users">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="email" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="password_hash" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="first_name" type="varchar(100)"/>
+            <column name="last_name" type="varchar(100)"/>
+            <column name="default_currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="timezone" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active" type="boolean">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="users" columnNames="email"
+                             constraintName="users_email_key"/>
+
+        <createTable tableName="portfolios">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="owner_id" type="uuid">
+                <constraints nullable="false" references="users(id)"
+                             foreignKeyName="portfolios_owner_id_fkey"/>
+            </column>
+            <column name="name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="text"/>
+            <column name="main_currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_amount" type="numeric(24, 8)"/>
+            <column name="target_date" type="date"/>
+            <column name="color" type="varchar(7)"/>
+            <column name="archived" type="boolean">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createTable tableName="issuers">
+            <column name="id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="name" type="varchar(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="short_name" type="varchar(255)"/>
+            <column name="inn" type="varchar(12)"/>
+            <column name="country" type="varchar(2)"/>
+            <column name="sector" type="varchar(100)"/>
+            <column name="logo_url" type="text"/>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createTable tableName="instruments">
+            <column name="id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="ticker" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="isin" type="varchar(12)"/>
+            <column name="name" type="varchar(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="short_name" type="varchar(255)"/>
+            <column name="type" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="issuer_id" type="bigint">
+                <constraints references="issuers(id)"
+                             foreignKeyName="instruments_issuer_id_fkey"/>
+            </column>
+            <column name="active" type="boolean">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql>
+            alter table instruments add check (type between 1 and 3);
+        </sql>
+
+        <createTable tableName="instrument_listings">
+            <column name="id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="instrument_id" type="bigint">
+                <constraints nullable="false" references="instruments(id)"
+                             foreignKeyName="instrument_listings_instrument_id_fkey"/>
+            </column>
+            <column name="exchange" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sec_id" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="engine" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="market" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="board_id" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="trading_currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lot_size" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="min_price_step" type="numeric(24, 10)"/>
+            <column name="is_primary" type="boolean">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active" type="boolean">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="instrument_listings" columnNames="exchange, engine, market, board_id, sec_id"
+                             constraintName="instrument_listings_exchange_engine_market_board_id_sec_id_key"/>
+
+        <createTable tableName="bond_details">
+            <column name="instrument_id" type="bigint">
+                <constraints primaryKey="true" references="instruments(id)"
+                             foreignKeyName="bond_details_instrument_id_fkey"/>
+            </column>
+            <column name="initial_face_value" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="current_face_value" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="face_currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="issue_date" type="date"/>
+            <column name="maturity_date" type="date"/>
+            <column name="coupon_rate" type="numeric(18, 10)"/>
+            <column name="coupon_frequency" type="integer"/>
+            <column name="coupon_type" type="varchar(30)"/>
+            <column name="amortizable" type="boolean">
+                <constraints nullable="false"/>
+            </column>
+            <column name="perpetual" type="boolean">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createTable tableName="portfolio_assets">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="portfolio_id" type="uuid">
+                <constraints nullable="false" references="portfolios(id)"
+                             foreignKeyName="portfolio_assets_portfolio_id_fkey"/>
+            </column>
+            <column name="instrument_id" type="bigint">
+                <constraints nullable="false" references="instruments(id)"
+                             foreignKeyName="portfolio_assets_instrument_id_fkey"/>
+            </column>
+            <column name="quantity" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="average_purchase_price" type="numeric(24, 10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cost_basis" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="version" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="portfolio_assets" columnNames="portfolio_id, instrument_id"
+                             constraintName="portfolio_assets_portfolio_id_instrument_id_key"/>
+
+        <createTable tableName="portfolio_cash_balances">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="portfolio_id" type="uuid">
+                <constraints nullable="false" references="portfolios(id)"
+                             foreignKeyName="portfolio_cash_balances_portfolio_id_fkey"/>
+            </column>
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="balance" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="version" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="portfolio_cash_balances" columnNames="portfolio_id, currency"
+                             constraintName="portfolio_cash_balances_portfolio_id_currency_key"/>
+
+        <createTable tableName="portfolio_transactions">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="portfolio_id" type="uuid">
+                <constraints nullable="false" references="portfolios(id)"
+                             foreignKeyName="portfolio_transactions_portfolio_id_fkey"/>
+            </column>
+            <column name="instrument_id" type="bigint">
+                <constraints references="instruments(id)"
+                             foreignKeyName="portfolio_transactions_instrument_id_fkey"/>
+            </column>
+            <column name="type" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quantity" type="numeric(24, 8)"/>
+            <column name="price" type="numeric(24, 10)"/>
+            <column name="amount" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="commission" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="tax" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="accrued_interest" type="numeric(24, 8)"/>
+            <column name="exchange_rate" type="numeric(24, 10)"/>
+            <column name="transaction_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="settlement_date" type="date"/>
+            <column name="description" type="text"/>
+            <column name="source" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="external_id" type="varchar(255)"/>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql>
+            alter table portfolio_transactions add check (type between 1 and 14);
+        </sql>
+        <sql>
+            alter table portfolio_transactions add check (amount >= 0 and commission >= 0 and tax >= 0);
+        </sql>
+        <sql>
+            alter table portfolio_transactions add check (type not in (1, 2) or
+                (instrument_id is not null and quantity is not null and quantity > 0 and price is not null));
+        </sql>
+
+        <createTable tableName="instrument_quotes">
+            <column name="listing_id" type="bigint">
+                <constraints primaryKey="true" references="instrument_listings(id)"
+                             foreignKeyName="instrument_quotes_listing_id_fkey"/>
+            </column>
+            <column name="last_price" type="numeric(24, 10)"/>
+            <column name="previous_close_price" type="numeric(24, 10)"/>
+            <column name="bid" type="numeric(24, 10)"/>
+            <column name="ask" type="numeric(24, 10)"/>
+            <column name="accrued_interest" type="numeric(24, 8)"/>
+            <column name="face_value" type="numeric(24, 8)"/>
+            <column name="quote_time" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createTable tableName="instrument_price_history">
+            <column name="id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="listing_id" type="bigint">
+                <constraints nullable="false" references="instrument_listings(id)"
+                             foreignKeyName="instrument_price_history_listing_id_fkey"/>
+            </column>
+            <column name="trade_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="open_price" type="numeric(24, 10)"/>
+            <column name="high_price" type="numeric(24, 10)"/>
+            <column name="low_price" type="numeric(24, 10)"/>
+            <column name="close_price" type="numeric(24, 10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="volume" type="numeric(30, 8)"/>
+            <column name="turnover" type="numeric(30, 8)"/>
+            <column name="accrued_interest" type="numeric(24, 8)"/>
+            <column name="face_value" type="numeric(24, 8)"/>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="instrument_price_history" columnNames="listing_id, trade_date"
+                             constraintName="instrument_price_history_listing_id_trade_date_key"/>
+
+        <createTable tableName="currency_rate_history">
+            <column name="id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="base_currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quote_currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rate" type="numeric(24, 10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rate_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="currency_rate_history" columnNames="base_currency, quote_currency, rate_date, source"
+                             constraintName="currency_rate_history_base_currency_quote_currency_rate_dat_key"/>
+
+        <createTable tableName="portfolio_snapshots">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="portfolio_id" type="uuid">
+                <constraints nullable="false" references="portfolios(id)"
+                             foreignKeyName="portfolio_snapshots_portfolio_id_fkey"/>
+            </column>
+            <column name="snapshot_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_value" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="assets_value" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cash_value" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_deposits" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_withdrawals" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="net_contributions" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="realized_profit" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unrealized_profit" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_dividends" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_coupons" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_commissions" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_taxes" type="numeric(24, 8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="daily_return" type="numeric(18, 10)"/>
+            <column name="cumulative_twr" type="numeric(18, 10)"/>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="portfolio_snapshots" columnNames="portfolio_id, snapshot_date"
+                             constraintName="portfolio_snapshots_portfolio_id_snapshot_date_key"/>
+
+        <createTable tableName="instrument_dividends">
+            <column name="id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="instrument_id" type="bigint">
+                <constraints nullable="false" references="instruments(id)"
+                             foreignKeyName="instrument_dividends_instrument_id_fkey"/>
+            </column>
+            <column name="amount_per_share" type="numeric(24, 10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="record_date" type="date"/>
+            <column name="ex_dividend_date" type="date"/>
+            <column name="payment_date" type="date"/>
+            <column name="status" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql>
+            alter table instrument_dividends add check (status between 1 and 5);
+        </sql>
+
+        <createTable tableName="instrument_coupons">
+            <column name="id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="instrument_id" type="bigint">
+                <constraints nullable="false" references="instruments(id)"
+                             foreignKeyName="instrument_coupons_instrument_id_fkey"/>
+            </column>
+            <column name="coupon_number" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="coupon_rate" type="numeric(18, 10)"/>
+            <column name="amount" type="numeric(24, 8)"/>
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="start_date" type="date"/>
+            <column name="end_date" type="date"/>
+            <column name="payment_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_date" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="instrument_coupons" columnNames="instrument_id, coupon_number"
+                             constraintName="instrument_coupons_instrument_id_coupon_number_key"/>
+
+        <createIndex tableName="portfolios" indexName="idx_portfolios_owner">
+            <column name="owner_id"/>
+        </createIndex>
+
+        <createIndex tableName="instruments" indexName="idx_instruments_ticker">
+            <column name="ticker"/>
+        </createIndex>
+
+        <createIndex tableName="instruments" indexName="idx_instruments_isin">
+            <column name="isin"/>
+        </createIndex>
+
+        <createIndex tableName="instrument_listings" indexName="idx_listings_instrument">
+            <column name="instrument_id"/>
+        </createIndex>
+
+        <createIndex tableName="portfolio_transactions" indexName="idx_transactions_portfolio_date">
+            <column name="portfolio_id"/>
+            <column name="transaction_date"/>
+            <column name="id"/>
+        </createIndex>
+
+        <createIndex tableName="portfolio_transactions" indexName="idx_transactions_position">
+            <column name="portfolio_id"/>
+            <column name="instrument_id"/>
+            <column name="transaction_date"/>
+            <column name="id"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

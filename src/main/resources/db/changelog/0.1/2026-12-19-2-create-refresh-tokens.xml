@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="db/changelog/0.1/002-refresh-tokens.sql">
+
+    <changeSet id="002-refresh-tokens" author="investo" dbms="postgresql">
+        <!-- Сохраняем совместимость с уже выполненной SQL-миграцией. -->
+        <validCheckSum>9:ed530fd01571ffc6d26d896717f21a42</validCheckSum>
+
+        <createTable tableName="refresh_tokens">
+            <column name="token_hash" type="bytea">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="user_id" type="uuid">
+                <constraints nullable="false" references="users(id)"
+                             foreignKeyName="refresh_tokens_user_id_fkey" deleteCascade="true"/>
+            </column>
+            <column name="expires_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql>
+            alter table refresh_tokens add check (octet_length(token_hash) = 32);
+        </sql>
+
+        <createIndex tableName="refresh_tokens" indexName="idx_refresh_tokens_user_expiry">
+            <column name="user_id"/>
+            <column name="expires_at"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

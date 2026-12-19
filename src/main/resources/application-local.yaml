@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/investo_db
+    username: investo_admin
+    password: pass
+
+  liquibase:
+    enabled: true
+
+auth:
+    issuer: http://localhost:8080
+    audience: investo
+    private-key: ${JWT_PRIVATE_KEY:file:./local/jwt.pem}
+    access-token-ttl: 1h
+    refresh-token-ttl: 2h
