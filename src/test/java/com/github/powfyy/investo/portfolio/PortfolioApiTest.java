@@ -1,5 +1,6 @@
 package com.github.powfyy.investo.portfolio;
 
+import com.github.powfyy.investo.IntegrationTest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-class PortfolioApiTest {
+class PortfolioApiTest extends IntegrationTest {
 
     @Autowired
     private MockMvc mvc;

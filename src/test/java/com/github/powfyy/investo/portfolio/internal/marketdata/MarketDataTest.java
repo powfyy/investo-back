@@ -1,5 +1,6 @@
 package com.github.powfyy.investo.portfolio.internal.marketdata;
 
+import com.github.powfyy.investo.IntegrationTest;
 import com.github.powfyy.investo.portfolio.internal.job.marketdata.MarketDataJob;
 import com.sun.net.httpserver.HttpServer;
 import jakarta.persistence.EntityManager;
@@ -23,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @SpringBootTest(properties = {"market-data.enabled=true", "market-data.initial-delay=1h"})
 @Transactional
-class MarketDataTest {
+class MarketDataTest extends IntegrationTest {
 
     private static HttpServer server;
     private static int lot = 10;
