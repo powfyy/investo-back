@@ -20,13 +20,13 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Таблица {@code portfolio_cash_balances}. Остатки денежных средств портфеля по валютам.
+ * Таблица {@code portfolio_cash_balances}. Остатки денежных средств счёта по валютам.
  */
 @Getter
 @Setter
 @Entity
 @Table(name = "portfolio_cash_balances",
-    uniqueConstraints = @UniqueConstraint(columnNames = {"portfolio_id", "currency"}))
+    uniqueConstraints = @UniqueConstraint(columnNames = {"account_id", "currency"}))
 public class PortfolioCashBalanceEntity extends AuditedEntity {
 
     /**
@@ -37,11 +37,11 @@ public class PortfolioCashBalanceEntity extends AuditedEntity {
     private UUID id;
 
     /**
-     * Портфель, которому принадлежат средства ({@code portfolio_id}).
+     * Счёт, которому принадлежат средства ({@code account_id}).
      */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "portfolio_id", nullable = false)
-    private PortfolioEntity portfolio;
+    @JoinColumn(name = "account_id", nullable = false)
+    private PortfolioAccountEntity account;
 
     /**
      * Код валюты остатка ({@code currency}).

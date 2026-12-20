@@ -7,5 +7,7 @@
 
     <include file="0.1/2026-12-19-1-create-portfolio-tables.xml" relativeToChangelogFile="true"/>
     <include file="0.1/2026-12-19-2-create-refresh-tokens.xml" relativeToChangelogFile="true"/>
+    <include file="0.1/2026-12-20-1-portfolio-accounts.xml" relativeToChangelogFile="true"/>
+    <include file="0.1/2026-12-20-2-applied-commission-rate.xml" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

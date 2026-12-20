@@ -21,13 +21,13 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Таблица {@code portfolio_assets}. Текущая позиция по одному инструменту в портфеле, рассчитанная из операций.
+ * Таблица {@code portfolio_assets}. Текущая позиция по одному инструменту на счёте, рассчитанная из операций.
  */
 @Getter
 @Setter
 @Entity
 @Table(name = "portfolio_assets",
-    uniqueConstraints = @UniqueConstraint(columnNames = {"portfolio_id", "instrument_id"}))
+    uniqueConstraints = @UniqueConstraint(columnNames = {"account_id", "instrument_id"}))
 public class PortfolioAssetEntity extends AuditedEntity {
 
     /**
@@ -38,11 +38,11 @@ public class PortfolioAssetEntity extends AuditedEntity {
     private UUID id;
 
     /**
-     * Портфель, которому принадлежит позиция ({@code portfolio_id}).
+     * Счёт, которому принадлежит позиция ({@code account_id}).
      */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "portfolio_id", nullable = false)
-    private PortfolioEntity portfolio;
+    @JoinColumn(name = "account_id", nullable = false)
+    private PortfolioAccountEntity account;
 
     /**
      * Бумага в составе портфеля ({@code instrument_id}).

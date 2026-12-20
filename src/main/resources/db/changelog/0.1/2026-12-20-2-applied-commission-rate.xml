@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="2026-12-20-2-1" author="Dmitry Serebryansky">
+        <sql>
+            alter table portfolio_transactions
+                add column applied_commission_rate numeric(11, 8)
+                check (applied_commission_rate between 0 and 100);
+        </sql>
+    </changeSet>
+</databaseChangeLog>

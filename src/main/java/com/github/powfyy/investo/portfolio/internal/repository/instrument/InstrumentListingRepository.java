@@ -5,6 +5,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 
+/**
+ * Режимы торгов для инструментов локального справочника.
+ */
 public interface InstrumentListingRepository extends JpaRepository<InstrumentListingEntity, Long> {
 
     /**
@@ -15,4 +18,9 @@ public interface InstrumentListingRepository extends JpaRepository<InstrumentLis
      * @return листинги всех рынков указанной торговой системы
      */
     List<InstrumentListingEntity> findByExchangeAndEngine(String exchange, String engine);
+
+    /**
+     * Возвращает действующие режимы торгов указанного инструмента.
+     */
+    List<InstrumentListingEntity> findByInstrumentIdAndActiveTrue(Long instrumentId);
 }

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="2026-12-20-1-1" author="Dmitry Serebryansky">
+        <sql>
+            create table portfolio_accounts (
+                id uuid primary key,
+                portfolio_id uuid not null references portfolios(id) on delete cascade,
+                name varchar(255) not null,
+                broker varchar(255),
+                commission_rate numeric(11,8) check (commission_rate between 0 and 100),
+                archived boolean not null,
+                created_date timestamptz not null,
+                last_modified_date timestamptz not null
+            );
+            create index idx_accounts_portfolio on portfolio_accounts(portfolio_id);
+            insert into portfolio_accounts (id, portfolio_id, name, archived, created_date, last_modified_date)
+            select gen_random_uuid(), id, 'Основной', false, created_date, last_modified_date from portfolios;
+
+            alter table portfolio_assets drop constraint portfolio_assets_portfolio_id_fkey;
+            alter table portfolio_assets rename column portfolio_id to account_id;
+            update portfolio_assets t set account_id = a.id from portfolio_accounts a where t.account_id = a.portfolio_id;
+            alter table portfolio_assets add foreign key (account_id) references portfolio_accounts(id) on delete cascade;
+
+            alter table portfolio_cash_balances drop constraint portfolio_cash_balances_portfolio_id_fkey;
+            alter table portfolio_cash_balances rename column portfolio_id to account_id;
+            update portfolio_cash_balances t set account_id = a.id from portfolio_accounts a where t.account_id = a.portfolio_id;
+            alter table portfolio_cash_balances add foreign key (account_id) references portfolio_accounts(id) on delete cascade;
+
+            alter table portfolio_transactions drop constraint portfolio_transactions_portfolio_id_fkey;
+            alter table portfolio_transactions rename column portfolio_id to account_id;
+            update portfolio_transactions t set account_id = a.id from portfolio_accounts a where t.account_id = a.portfolio_id;
+            alter table portfolio_transactions add foreign key (account_id) references portfolio_accounts(id) on delete cascade;
+
+            alter table portfolio_transactions add column entry_order bigint generated always as identity;
+            alter table portfolio_snapshots drop constraint portfolio_snapshots_portfolio_id_fkey;
+            alter table portfolio_snapshots add foreign key (portfolio_id) references portfolios(id) on delete cascade;
+        </sql>
+    </changeSet>
+
+    <changeSet id="2026-12-20-1-2" author="Dmitry Serebryansky">
+        <sql>
+            insert into portfolio_transactions
+                (id, account_id, instrument_id, type, quantity, price, amount, currency, commission, tax,
+                 transaction_date, source, created_date, last_modified_date)
+            select gen_random_uuid(), b.account_id, b.instrument_id, 14, b.quantity, b.price, b.amount,
+                   b.currency, 0, 0, b.created_date, 'MIGRATION', now(), now()
+            from (
+                select a.account_id, a.instrument_id, a.quantity, a.average_purchase_price as price,
+                       a.cost_basis as amount, i.currency, a.created_date
+                from portfolio_assets a join instruments i on i.id = a.instrument_id
+                where a.quantity > 0
+                union all
+                select account_id, null, null, null, balance, currency, created_date
+                from portfolio_cash_balances where balance > 0
+            ) b
+            where not exists (select 1 from portfolio_transactions t where t.account_id = b.account_id);
+        </sql>
+    </changeSet>
+</databaseChangeLog>

@@ -24,7 +24,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Таблица {@code portfolio_transactions}. История операций, по которой восстанавливаются позиции и денежные остатки портфеля.
+ * Таблица {@code portfolio_transactions}. История операций, по которой восстанавливаются позиции и денежные остатки счёта.
  */
 @Getter
 @Setter
@@ -40,11 +40,18 @@ public class PortfolioTransactionEntity extends AuditedEntity {
     private UUID id;
 
     /**
-     * Портфель, в котором проведена операция ({@code portfolio_id}).
+     * Порядок добавления в журнал ({@code entry_order}). База данных присваивает номер при вставке.
+     * При одинаковом времени операций он определяет порядок пересчёта остатков.
+     */
+    @Column(name = "entry_order", insertable = false, updatable = false)
+    private long entryOrder;
+
+    /**
+     * Счёт, на котором проведена операция ({@code account_id}).
      */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "portfolio_id", nullable = false)
-    private PortfolioEntity portfolio;
+    @JoinColumn(name = "account_id", nullable = false)
+    private PortfolioAccountEntity account;
 
     /**
      * Бумага, если операция связана с конкретным инструментом ({@code instrument_id}).
@@ -67,7 +74,7 @@ public class PortfolioTransactionEntity extends AuditedEntity {
     private BigDecimal quantity;
 
     /**
-     * Цена одной бумаги в единицах биржевой котировки ({@code price}).
+     * Цена одной бумаги в валюте операции ({@code price}).
      */
     @Column(name = "price", precision = 24, scale = 10)
     private BigDecimal price;
@@ -89,6 +96,13 @@ public class PortfolioTransactionEntity extends AuditedEntity {
      */
     @Column(name = "commission", nullable = false, precision = 24, scale = 8)
     private BigDecimal commission = BigDecimal.ZERO;
+
+    /**
+     * Ставка в процентах на момент расчёта комиссии ({@code applied_commission_rate}).
+     * При {@code null} сумма комиссии фиксирована и не зависит от суммы сделки.
+     */
+    @Column(name = "applied_commission_rate", precision = 11, scale = 8)
+    private BigDecimal appliedCommissionRate;
 
     /**
      * Налог по операции в валюте операции ({@code tax}).
