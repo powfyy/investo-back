@@ -23,3 +23,13 @@ auth:
   private-key: ${JWT_PRIVATE_KEY}
   access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:1h}
   refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:7d}
+
+market-data:
+  enabled: ${MARKET_DATA_ENABLED:false}
+  directory-delay: 24h
+  rates-delay: 1h
+
+logging:
+    pattern:
+        console: "%d [%X{ClientID}] [%X{RequestID}] %-5level %-40.40logger{2} : %msg%n"
+        file: "%d %-5level [%thread] %logger : %msg%n"

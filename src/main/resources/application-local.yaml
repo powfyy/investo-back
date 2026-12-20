@@ -13,3 +13,7 @@ auth:
     private-key: ${JWT_PRIVATE_KEY:file:./local/jwt.pem}
     access-token-ttl: 1h
     refresh-token-ttl: 2h
+
+logging:
+    pattern:
+        console: "%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr([%X{ClientID}]){blue} %clr([%X{RequestID}]){magenta} %clr(%-5level){highlight} %clr(%-60.60logger){cyan} %clr(:){faint} %msg%n"

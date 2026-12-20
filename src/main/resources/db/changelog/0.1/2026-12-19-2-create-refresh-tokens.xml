@@ -3,10 +3,9 @@
         xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
-                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
-        logicalFilePath="db/changelog/0.1/002-refresh-tokens.sql">
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
-    <changeSet id="002-refresh-tokens" author="investo" dbms="postgresql">
+    <changeSet id="2026-12-19-2-1" author="Dmitry Serebryansky">
         <!-- Сохраняем совместимость с уже выполненной SQL-миграцией. -->
         <validCheckSum>9:ed530fd01571ffc6d26d896717f21a42</validCheckSum>
 

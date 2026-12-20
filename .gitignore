@@ -33,3 +33,5 @@ build/
 
 application-mylocal.yaml
 *.pem
+/AGENTS.md
+/local/truststore.jks
