@@ -46,7 +46,7 @@ public class PortfolioService {
      * Сохраняет портфель и счёт «Основной» в одной транзакции.
      */
     @Transactional
-    public PortfolioDto create(UUID owner, CreatePortfolio request) {
+    public PortfolioDto create(UUID owner, PortfolioCreateDto request) {
         var portfolio = new PortfolioEntity();
         portfolio.setOwnerId(owner);
         portfolio.setName(request.name().strip());
@@ -58,7 +58,7 @@ public class PortfolioService {
         portfolio.setTargetDate(request.targetDate());
         portfolio.setColor(request.color());
         portfolios.save(portfolio);
-        addAccount(portfolio, new CreateAccount("Основной", null, null));
+        addAccount(portfolio, new AccountCreateDto("Основной", null, null));
         return dto(portfolio);
     }
 
@@ -66,7 +66,7 @@ public class PortfolioService {
      * Обновляет только переданные поля. Смена валюты оценки сохраняет исходные суммы операций.
      */
     @Transactional
-    public PortfolioDto patch(UUID owner, UUID id, PatchPortfolio request) {
+    public PortfolioDto patch(UUID owner, UUID id, PortfolioPatchDto request) {
         var portfolio = lock(owner, id);
         request.getName().ifPresent(value -> portfolio.setName(value.strip()));
         request.getDescription().ifPresent(portfolio::setDescription);
@@ -106,11 +106,11 @@ public class PortfolioService {
      * Добавляет счёт в портфель владельца. Начальные остатки задаются через журнал операций.
      */
     @Transactional
-    public AccountDto createAccount(UUID owner, UUID id, CreateAccount request) {
+    public AccountDto createAccount(UUID owner, UUID id, AccountCreateDto request) {
         return dto(addAccount(lock(owner, id), request));
     }
 
-    private PortfolioAccountEntity addAccount(PortfolioEntity portfolio, CreateAccount request) {
+    private PortfolioAccountEntity addAccount(PortfolioEntity portfolio, AccountCreateDto request) {
         var account = new PortfolioAccountEntity();
         account.setPortfolio(portfolio);
         account.setName(request.name().strip());
@@ -123,7 +123,7 @@ public class PortfolioService {
      * Обновляет параметры счёта без пересчёта истории. Архивный счёт остаётся доступен для чтения.
      */
     @Transactional
-    public AccountDto patchAccount(UUID owner, UUID id, UUID accountId, PatchAccount request) {
+    public AccountDto patchAccount(UUID owner, UUID id, UUID accountId, AccountPatchDto request) {
         lock(owner, id);
         var account = account(id, accountId);
         request.getName().ifPresent(value -> account.setName(value.strip()));

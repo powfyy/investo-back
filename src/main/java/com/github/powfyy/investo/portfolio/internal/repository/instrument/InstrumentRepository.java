@@ -11,6 +11,8 @@ import java.util.List;
  */
 public interface InstrumentRepository extends JpaRepository<InstrumentEntity, Long> {
 
+    long countByIdIn(List<Long> ids);
+
     /**
      * Ищет активные инструменты по названию, тикеру или ISIN без учёта регистра.
      *

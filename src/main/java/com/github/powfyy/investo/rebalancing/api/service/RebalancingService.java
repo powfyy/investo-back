@@ -1,13 +1,24 @@
 package com.github.powfyy.investo.rebalancing.api.service;
 
+import com.github.powfyy.investo.rebalancing.api.dto.PositionTargetDto;
 import com.github.powfyy.investo.rebalancing.api.dto.RebalancingProblemDto;
 import com.github.powfyy.investo.rebalancing.api.dto.RebalancingResultDto;
+
+import java.util.List;
 
 /**
  * Подбирает сделки для общей стратегии портфеля. Расчёт использует переданный снимок данных
  * и не изменяет позиции или остатки на счетах.
  */
 public interface RebalancingService {
+
+    /**
+     * Проверяет связи, уникальность инструментов и суммы долей без котировок и запуска поиска.
+     * Вызывающий код проверяет ограничения полей DTO. Пустое дерево разрешено для хранения.
+     *
+     * @throws IllegalArgumentException если дерево противоречит правилам распределения
+     */
+    void validatePositions(List<PositionTargetDto> positions);
 
     /**
      * В выбранной категории минимизирует сумму абсолютных отклонений от целей относительно портфеля.

@@ -14,7 +14,7 @@ import java.time.LocalDate;
  * @param targetDate плановая дата достижения цели
  * @param color цвет в формате {@code #RRGGBB}
  */
-public record CreatePortfolio(
+public record PortfolioCreateDto(
     @NotBlank @Size(max = 255) String name,
     String description,
     @Size(min = 3, max = 3) String mainCurrency,

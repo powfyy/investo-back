@@ -23,7 +23,7 @@ import java.util.UUID;
  * @param transactionDate момент операции, определяющий её место в журнале
  * @param description комментарий к операции
  */
-public record CreateTransaction(
+public record TransactionCreateDto(
     @NotNull UUID accountId,
     @NotBlank String type,
     @NotBlank @Size(min = 3, max = 3) String currency,

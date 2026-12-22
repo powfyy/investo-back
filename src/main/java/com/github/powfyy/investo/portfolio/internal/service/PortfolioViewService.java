@@ -82,25 +82,16 @@ public class PortfolioViewService {
         }
         var positions = holdings(id, accountId);
         var ids = positions.stream().map(row -> row.getInstrument().getId()).collect(Collectors.toSet());
-        var prices = new HashMap<Long, InstrumentQuoteEntity>();
-        if (!ids.isEmpty()) {
-            for (var quote : quotes.latestFor(ids)) {
-                prices.putIfAbsent(quote.getListing().getInstrument().getId(), quote);
-            }
-        }
+        var prices = prices(ids);
         var missingQuotes = new TreeSet<Long>();
         var assetAmounts = new HashMap<String, BigDecimal>();
         for (var row : positions) {
             var instrument = row.getInstrument();
             var quote = prices.get(instrument.getId());
-            boolean bond = instrument.getType() == InstrumentType.BOND;
-            if (quote == null || bond && (quote.getFaceValue() == null || quote.getAccruedInterest() == null)) {
+            var price = unitPrice(quote);
+            if (price == null) {
                 missingQuotes.add(instrument.getId());
                 continue;
-            }
-            var price = quote.getLastPrice();
-            if (bond) {
-                price = price.multiply(quote.getFaceValue()).movePointLeft(2).add(quote.getAccruedInterest());
             }
             assetAmounts.merge(quote.getListing().getTradingCurrency(), price.multiply(row.getQuantity()), BigDecimal::add);
         }
@@ -114,6 +105,39 @@ public class PortfolioViewService {
         }
         var total = cashValue == null || assetsValue == null ? null : cashValue.add(assetsValue);
         return new SummaryDto(currency, cashValue, assetsValue, total, List.copyOf(missingRates), List.copyOf(missingQuotes));
+    }
+
+    /** Единое правило выбора листинга для сводки, анализа и плана сделок. */
+    Map<Long, InstrumentQuoteEntity> prices(Set<Long> ids) {
+        var prices = new HashMap<Long, InstrumentQuoteEntity>();
+        if (!ids.isEmpty()) {
+            for (var quote : quotes.latestFor(ids)) {
+                prices.putIfAbsent(quote.getListing().getInstrument().getId(), quote);
+            }
+        }
+        return prices;
+    }
+
+    /** Цена одной бумаги в валюте торгов, для облигаций с учётом номинала и НКД. */
+    static BigDecimal unitPrice(InstrumentQuoteEntity quote) {
+        if (quote == null) {
+            return null;
+        }
+        if (quote.getListing().getInstrument().getType() != InstrumentType.BOND) {
+            return quote.getLastPrice();
+        }
+        if (quote.getFaceValue() == null || quote.getAccruedInterest() == null) {
+            return null;
+        }
+        return quote.getLastPrice().multiply(quote.getFaceValue()).movePointLeft(2).add(quote.getAccruedInterest());
+    }
+
+    BigDecimal rubRate(String code) {
+        if ("RUB".equals(code)) {
+            return BigDecimal.ONE;
+        }
+        return rates.latestRubRate(code, LocalDate.now(ZoneId.of("Europe/Moscow")))
+            .map(CurrencyRateHistoryEntity::getRate).filter(rate -> rate.signum() > 0).orElse(null);
     }
 
     /**
@@ -138,8 +162,7 @@ public class PortfolioViewService {
             }
             for (var code : List.of(source, target)) {
                 if (!rub.containsKey(code)) {
-                    rub.put(code, rates.latestRubRate(code, LocalDate.now(ZoneId.of("Europe/Moscow")))
-                        .map(CurrencyRateHistoryEntity::getRate).filter(rate -> rate.signum() > 0).orElse(null));
+                    rub.put(code, rubRate(code));
                 }
                 if (rub.get(code) == null) {
                     missing.add(code);

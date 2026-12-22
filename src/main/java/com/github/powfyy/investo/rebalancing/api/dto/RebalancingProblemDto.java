@@ -1,6 +1,6 @@
 package com.github.powfyy.investo.rebalancing.api.dto;
 
-import com.github.powfyy.investo.rebalancing.internal.enumeration.SearchModeType;
+import com.github.powfyy.investo.rebalancing.api.SearchModeType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 

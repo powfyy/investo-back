@@ -10,7 +10,7 @@ import org.openapitools.jackson.nullable.JsonNullable;
  * Явный {@code null} очищает название брокера или ставку комиссии.
  */
 @Getter
-public class PatchAccount {
+public class AccountPatchDto {
 
     /**
      * Название счёта.

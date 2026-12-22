@@ -2,6 +2,7 @@ package com.github.powfyy.investo.rebalancing.internal.service;
 
 import com.github.powfyy.investo.rebalancing.api.dto.BudgetDto;
 import com.github.powfyy.investo.rebalancing.api.dto.CategoryImpactDto;
+import com.github.powfyy.investo.rebalancing.api.dto.PositionTargetDto;
 import com.github.powfyy.investo.rebalancing.api.dto.RebalancingProblemDto;
 import com.github.powfyy.investo.rebalancing.api.dto.RebalancingResultDto;
 import com.github.powfyy.investo.rebalancing.api.service.RebalancingService;
@@ -29,6 +30,11 @@ import static java.math.BigDecimal.ZERO;
 class PortfolioRebalancingService implements RebalancingService {
 
     private final Validator validator;
+
+    @Override
+    public void validatePositions(List<PositionTargetDto> positions) {
+        new AllocationTargets(positions);
+    }
 
     /**
      * {@inheritDoc}

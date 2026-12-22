@@ -59,7 +59,7 @@ public class TransactionService {
      * Записывает операцию на активном счёте и проверяет историю, включая операции после указанной даты.
      */
     @Transactional
-    public TransactionDto create(UUID owner, UUID id, CreateTransaction request) {
+    public TransactionDto create(UUID owner, UUID id, TransactionCreateDto request) {
         portfolios.lock(owner, id);
         var account = portfolios.account(id, request.accountId());
         requireActive(account);
@@ -88,7 +88,7 @@ public class TransactionService {
      * Исправляет параметры операции в рамках прежнего счёта и типа. Затем пересчитывает весь журнал счёта.
      */
     @Transactional
-    public TransactionDto patch(UUID owner, UUID id, UUID transactionId, PatchTransaction request) {
+    public TransactionDto patch(UUID owner, UUID id, UUID transactionId, TransactionPatchDto request) {
         portfolios.lock(owner, id);
         var t = find(id, transactionId);
         requireActive(t.getAccount());

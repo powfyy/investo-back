@@ -10,7 +10,7 @@ import java.math.BigDecimal;
  * @param broker название брокера, если указано
  * @param commissionRate ставка для расчёта комиссии при покупке и продаже в процентах от суммы сделки, например 0.3 для 0,3 %
  */
-public record CreateAccount(
+public record AccountCreateDto(
     @NotBlank @Size(max = 255) String name,
     @Size(max = 255) String broker,
     @PositiveOrZero @Max(100) @Digits(integer = 3, fraction = 8) BigDecimal commissionRate

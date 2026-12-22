@@ -14,7 +14,7 @@ import org.openapitools.jackson.nullable.JsonNullable;
  * операций он обнуляет комиссию. Число, включая ноль, фиксирует сумму. Для налога {@code null} означает ноль.
  */
 @Getter
-public class PatchTransaction {
+public class TransactionPatchDto {
 
     /**
      * Код валюты операции.

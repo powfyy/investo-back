@@ -11,7 +11,7 @@ import org.openapitools.jackson.nullable.JsonNullable;
  * Явный {@code null} очищает описание, сумму цели, дату цели или цвет.
  */
 @Getter
-public class PatchPortfolio {
+public class PortfolioPatchDto {
 
     /**
      * Название портфеля.

@@ -1,7 +1,7 @@
 package com.github.powfyy.investo.rebalancing.internal.service;
 
 import com.github.powfyy.investo.rebalancing.api.SearchLimitExceededException;
-import com.github.powfyy.investo.rebalancing.internal.enumeration.SearchModeType;
+import com.github.powfyy.investo.rebalancing.api.SearchModeType;
 import com.github.powfyy.investo.rebalancing.api.dto.AssetDto;
 import com.github.powfyy.investo.rebalancing.api.dto.BudgetDto;
 import com.github.powfyy.investo.rebalancing.api.dto.RebalancingProblemDto;
@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.github.powfyy.investo.rebalancing.internal.enumeration.SearchModeType.*;
+import static com.github.powfyy.investo.rebalancing.api.SearchModeType.*;
 import static java.math.BigDecimal.*;
 import static org.junit.jupiter.api.Assertions.*;
 

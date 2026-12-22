@@ -50,7 +50,7 @@ public class PortfolioController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PortfolioDto createPortfolio(@AuthenticationPrincipal Jwt jwt,
-                                        @Valid @RequestBody CreatePortfolio request) {
+                                        @Valid @RequestBody PortfolioCreateDto request) {
         return portfolios.create(UUID.fromString(jwt.getSubject()), request);
     }
 
@@ -60,7 +60,7 @@ public class PortfolioController {
     @PatchMapping("/{id}")
     public PortfolioDto patchPortfolio(@AuthenticationPrincipal Jwt jwt,
                                        @PathVariable UUID id,
-                                       @Valid @RequestBody PatchPortfolio request) {
+                                       @Valid @RequestBody PortfolioPatchDto request) {
         return portfolios.patch(UUID.fromString(jwt.getSubject()), id, request);
     }
 
@@ -100,7 +100,7 @@ public class PortfolioController {
     @ResponseStatus(HttpStatus.CREATED)
     public AccountDto createAccount(@AuthenticationPrincipal Jwt jwt,
                                     @PathVariable UUID id,
-                                    @Valid @RequestBody CreateAccount request) {
+                                    @Valid @RequestBody AccountCreateDto request) {
         return portfolios.createAccount(UUID.fromString(jwt.getSubject()), id, request);
     }
 
@@ -111,7 +111,7 @@ public class PortfolioController {
     public AccountDto patchAccount(@AuthenticationPrincipal Jwt jwt,
                                    @PathVariable UUID id,
                                    @PathVariable UUID accountId,
-                                   @Valid @RequestBody PatchAccount request) {
+                                   @Valid @RequestBody AccountPatchDto request) {
         return portfolios.patchAccount(UUID.fromString(jwt.getSubject()), id, accountId, request);
     }
 
@@ -153,7 +153,7 @@ public class PortfolioController {
     @ResponseStatus(HttpStatus.CREATED)
     public TransactionDto createTransaction(@AuthenticationPrincipal Jwt jwt,
                                             @PathVariable UUID id,
-                                            @Valid @RequestBody CreateTransaction request) {
+                                            @Valid @RequestBody TransactionCreateDto request) {
         return transactions.create(UUID.fromString(jwt.getSubject()), id, request);
     }
 
@@ -164,7 +164,7 @@ public class PortfolioController {
     public TransactionDto patchTransaction(@AuthenticationPrincipal Jwt jwt,
                                            @PathVariable UUID id,
                                            @PathVariable UUID transactionId,
-                                           @Valid @RequestBody PatchTransaction request) {
+                                           @Valid @RequestBody TransactionPatchDto request) {
         return transactions.patch(UUID.fromString(jwt.getSubject()), id, transactionId, request);
     }
 

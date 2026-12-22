@@ -20,7 +20,7 @@ public interface InstrumentQuoteRepository extends JpaRepository<InstrumentQuote
      * @return котировки с приоритетом основного режима, затем более свежей цены
      */
     @Query("""
-        select q from InstrumentQuoteEntity q join fetch q.listing l
+        select q from InstrumentQuoteEntity q join fetch q.listing l join fetch l.instrument
         where l.instrument.id in :ids and l.active = true and q.lastPrice is not null
         order by l.isPrimary desc, q.quoteTime desc, q.id
         """)
