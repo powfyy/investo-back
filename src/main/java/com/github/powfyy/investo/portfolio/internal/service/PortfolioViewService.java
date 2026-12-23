@@ -43,9 +43,12 @@ public class PortfolioViewService {
      */
     public List<PositionDto> positions(UUID owner, UUID id, UUID accountId) {
         portfolios.owned(owner, id);
-        return holdings(id, accountId).stream().map(row -> new PositionDto(row.getAccount().getId(),
-            row.getInstrument().getId(), row.getInstrument().getTicker(), row.getInstrument().getCurrency(),
-            row.getQuantity(), row.getAveragePurchasePrice(), row.getCostBasis())).toList();
+        return holdings(id, accountId).stream().map(row -> {
+            var instrument = row.getInstrument();
+            return new PositionDto(row.getAccount().getId(), instrument.getId(), instrument.getTicker(),
+                instrument.getIsin(), instrument.getName(), instrument.getType().name(), instrument.getCurrency(),
+                row.getQuantity(), row.getAveragePurchasePrice(), row.getCostBasis());
+        }).toList();
     }
 
     private List<PortfolioAssetEntity> holdings(UUID id, UUID accountId) {

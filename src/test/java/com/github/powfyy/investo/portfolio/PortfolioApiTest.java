@@ -163,7 +163,15 @@ class PortfolioApiTest extends IntegrationTest {
         assertEquals(1098, cash(first));
         assertEquals(0, send(get(path + "/positions"), "", 200).size());
         send(delete(path + "/transactions/" + sale.get("id").asString()), "", 204);
-        assertEquals(101, send(get(path + "/positions"), "", 200).get(0).get("costBasis").asInt());
+        var position = send(get(path + "/positions"), "", 200).get(0);
+        assertEquals(101, position.get("costBasis").asInt());
+        assertEquals("TEST", position.get("ticker").asString());
+        assertEquals("Test", position.get("name").asString());
+        assertEquals("STOCK", position.get("type").asString());
+        assertTrue(position.get("isin").isNull());
+        db.update("update instruments set isin = 'XX0000000001' where id = ?", stock);
+        var filtered = send(get(path + "/positions?accountId=" + first), "", 200).get(0);
+        assertEquals("XX0000000001", filtered.get("isin").asString());
         send(delete(path + "/accounts/" + first), "", 409);
         send(delete(path), "", 204);
         send(get(path), "", 404);

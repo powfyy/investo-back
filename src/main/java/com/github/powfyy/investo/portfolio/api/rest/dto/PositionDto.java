@@ -9,6 +9,9 @@ import java.util.UUID;
  * @param accountId идентификатор счёта
  * @param instrumentId идентификатор инструмента в локальном справочнике
  * @param ticker биржевой тикер
+ * @param isin международный идентификатор бумаги, если известен
+ * @param name полное название инструмента
+ * @param type тип инструмента, как в {@link InstrumentDto}
  * @param currency код валюты инструмента
  * @param quantity количество бумаг в штуках
  * @param averagePurchasePrice средняя цена приобретения одной бумаги с учётом комиссии
@@ -18,6 +21,9 @@ public record PositionDto(
     UUID accountId,
     Long instrumentId,
     String ticker,
+    String isin,
+    String name,
+    String type,
     String currency,
     BigDecimal quantity,
     BigDecimal averagePurchasePrice,
