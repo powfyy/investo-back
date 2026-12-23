@@ -3,15 +3,23 @@ package com.github.powfyy.investo.portfolio.internal.job.marketdata;
 import com.github.powfyy.investo.portfolio.internal.entity.instrument.CurrencyRateHistoryEntity;
 import com.github.powfyy.investo.portfolio.internal.entity.instrument.InstrumentEntity;
 import com.github.powfyy.investo.portfolio.internal.entity.instrument.InstrumentListingEntity;
+import com.github.powfyy.investo.portfolio.internal.entity.instrument.InstrumentQuoteEntity;
 import com.github.powfyy.investo.portfolio.internal.entity.instrument.IssuerEntity;
+import com.github.powfyy.investo.portfolio.internal.integration.MoexClient;
+import com.github.powfyy.investo.portfolio.internal.integration.MoexQuotes;
 import com.github.powfyy.investo.portfolio.internal.repository.instrument.CurrencyRateHistoryRepository;
 import com.github.powfyy.investo.portfolio.internal.repository.instrument.InstrumentListingRepository;
+import com.github.powfyy.investo.portfolio.internal.repository.instrument.InstrumentQuoteRepository;
 import com.github.powfyy.investo.portfolio.internal.repository.instrument.InstrumentRepository;
 import com.github.powfyy.investo.portfolio.internal.repository.instrument.IssuerRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +35,70 @@ public class MarketDataStore {
     private final InstrumentListingRepository listings;
     private final IssuerRepository issuers;
     private final CurrencyRateHistoryRepository rates;
+    private final InstrumentQuoteRepository quotes;
+
+    private static final DateTimeFormatter ISS_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final ZoneId MOSCOW = ZoneId.of("Europe/Moscow");
+
+    /** Сохраняет только полные котировки, пригодные для оценки, без подмены LAST ценой покупки. */
+    @Transactional
+    public int saveQuotes(List<InstrumentListingEntity> tracked, MoexQuotes response) {
+        var securities = index(response.securities());
+        var marketData = index(response.marketdata());
+        var current = new HashMap<Long, InstrumentQuoteEntity>();
+        quotes.findAllById(tracked.stream().map(InstrumentListingEntity::getId).toList())
+            .forEach(q -> current.put(q.getId(), q));
+
+        int updated = 0;
+        for (var listing : tracked) {
+            var key = new BoardKey(listing.getSecId(), listing.getBoardId());
+            var security = securities.get(key);
+            var row = marketData.get(key);
+            if (security == null || row == null || row.get("SYSTIME") == null) {
+                continue;
+            }
+            var last = decimal(row, "LAST");
+            var face = decimal(security, "FACEVALUE");
+            var accrued = decimal(security, "ACCRUEDINT");
+            if (last == null || last.signum() <= 0 || ("bonds".equals(listing.getMarket())
+                && (face == null || face.signum() <= 0 || accrued == null))) {
+                continue;
+            }
+            var time = LocalDateTime.parse(row.get("SYSTIME"), ISS_TIME).atZone(MOSCOW).toInstant();
+            var quote = current.get(listing.getId());
+            if (quote == null) {
+                quote = new InstrumentQuoteEntity();
+                quote.setListing(listings.getReferenceById(listing.getId()));
+            } else if (!time.isAfter(quote.getQuoteTime())) {
+                continue;
+            }
+            quote.setQuoteTime(time);
+            quote.setLastPrice(last);
+            quote.setPreviousClosePrice(decimal(security, "PREVPRICE"));
+            quote.setFaceValue(face);
+            quote.setAccruedInterest(accrued);
+            quote.setBid(decimal(row, "BID"));
+            quote.setAsk(decimal(row, "OFFER"));
+            quotes.save(quote);
+            updated++;
+        }
+        return updated;
+    }
+
+    private record BoardKey(String ticker, String board) {}
+
+    private static Map<BoardKey, Map<String, String>> index(MoexClient.Table table) {
+        var result = new HashMap<BoardKey, Map<String, String>>();
+        for (var row : table.rows()) {
+            result.put(new BoardKey(row.get("SECID"), row.get("BOARDID")), row);
+        }
+        return result;
+    }
+
+    private static BigDecimal decimal(Map<String, String> row, String column) {
+        var value = row.get(column);
+        return value == null ? null : new BigDecimal(value);
+    }
 
     /**
      * Сопоставляет бумаги по ISIN, а при его отсутствии по тикеру. Для каждого режима

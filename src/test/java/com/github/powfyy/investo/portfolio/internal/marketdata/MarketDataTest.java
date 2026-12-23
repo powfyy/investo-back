@@ -28,6 +28,7 @@ class MarketDataTest extends IntegrationTest {
 
     private static HttpServer server;
     private static int lot = 10;
+    private static volatile String last;
 
     @Autowired
     private MarketDataJob jobs;
@@ -42,7 +43,14 @@ class MarketDataTest extends IntegrationTest {
         server.createContext("/", exchange -> {
             var uri = exchange.getRequestURI();
             boolean xml = uri.getPath().endsWith(".asp");
-            String body = switch (uri.getPath()) {
+            String body = uri.getQuery() != null && uri.getQuery().contains("securities=TEST")
+                && !uri.getQuery().contains("iss.only") ? """
+                {"dataversion":{"data":[[1]]},"securities":{"columns":["SECID","BOARDID","FACEVALUE","ACCRUEDINT"],"data":[
+                    ["TESTB","TQCB",1000,4.28],["TESTF","TQBR",null,null],["TESTF","SMAL",null,null]]},
+                 "marketdata":{"columns":["BOARDID","SECID","LAST","SYSTIME"],"data":[
+                    ["SMAL","TESTF",999,"2026-12-23 13:15:00"],["TQBR","TESTF",%s,"2026-12-23 13:%s:00"],
+                    ["TQCB","TESTB",49.168,"2026-12-23 13:15:00"]]}}
+                """.formatted(last, "100".equals(last) ? "15" : "16") : switch (uri.getPath()) {
                 case "/scripts/XML_daily.asp" -> """
                     <ValCurs Date="01.01.1990"><Valute><CharCode>CNY</CharCode>
                     <Nominal>100</Nominal><Value>1234,56</Value></Valute></ValCurs>
@@ -101,6 +109,52 @@ class MarketDataTest extends IntegrationTest {
         assertThat(jdbc.sql("""
             select lot_size from instrument_listings where sec_id='TESTF' and is_primary and active
             """).query(Integer.class).single()).isEqualTo(20);
+    }
+
+    @Test
+    void refreshesHeldAndTargetOnlyQuotesAndKeepsLastTrade() {
+        jobs.instruments();
+        entityManager.flush();
+        jobs.quotes();
+        entityManager.flush();
+        assertThat(jdbc.sql("select count(*) from instrument_quotes").query(Integer.class).single()).isZero();
+
+        jdbc.sql("""
+            with u as (
+                insert into users(id, email, password_hash, default_currency, timezone, active, created_date, last_modified_date)
+                values (gen_random_uuid(), 'quotes@example.org', 'disabled', 'RUB', 'UTC', true, now(), now()) returning id
+            ), p as (
+                insert into portfolios(id, owner_id, name, main_currency, archived, created_date, last_modified_date)
+                select gen_random_uuid(), id, 'Test', 'RUB', false, now(), now() from u returning id
+            ), a as (
+                insert into portfolio_accounts(id, portfolio_id, name, archived, created_date, last_modified_date)
+                select gen_random_uuid(), id, 'Test', false, now(), now() from p returning id
+            ), holdings as (
+                insert into portfolio_assets(id, account_id, instrument_id, quantity, average_purchase_price, cost_basis,
+                    version, created_date, last_modified_date)
+                select gen_random_uuid(), a.id, i.id, 1, 10, 10, 0, now(), now() from a, instruments i where ticker='TESTF'
+            ), c as (
+                insert into portfolio_categories(id, portfolio_id, name, created_date, last_modified_date)
+                select gen_random_uuid(), id, 'Test', now(), now() from p returning id
+            ), pos as (
+                insert into category_positions(category_id, id, sort_index, name, target_share, tolerance)
+                select id, gen_random_uuid(), 0, 'Bonds', 1, 0 from c returning category_id, id
+            )
+            insert into category_instruments(category_id, position_id, instrument_id)
+            select pos.category_id, pos.id, i.id from pos, instruments i where ticker='TESTB'
+            """).update();
+        for (String price : new String[]{"100", "101.25", "null", "100"}) {
+            last = price;
+            jobs.quotes();
+            entityManager.flush();
+            entityManager.clear();
+        }
+        assertThat(jdbc.sql("""
+            select l.board_id from instrument_quotes q join instrument_listings l on l.id=q.listing_id
+            where (q.last_price=101.25 and q.quote_time='2026-12-23 10:16:00+00')
+               or (q.last_price=49.168 and q.face_value=1000 and q.accrued_interest=4.28)
+            """).query(String.class).list()).containsExactlyInAnyOrder("TQBR", "TQCB");
+        assertThat(jdbc.sql("select count(*) from instrument_quotes").query(Integer.class).single()).isEqualTo(2);
     }
 
     @Test

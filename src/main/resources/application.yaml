@@ -27,6 +27,7 @@ auth:
 market-data:
   enabled: ${MARKET_DATA_ENABLED:false}
   directory-delay: 24h
+  quotes-delay: 5m
   rates-delay: 1h
 
 logging:

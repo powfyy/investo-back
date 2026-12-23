@@ -34,6 +34,10 @@ public interface MoexClient {
     @GetMapping("/securities.json?iss.meta=off&is_trading=1&engine=stock&limit=100")
     Securities directory(@RequestParam("market") String market, @RequestParam("start") int start);
 
+    /** Параметры бумаг и последние сделки по режимам торгов выбранных тикеров. */
+    @GetMapping("/engines/stock/markets/{market}/securities.json?iss.meta=off")
+    MoexQuotes quotes(@PathVariable("market") String market, @RequestParam("securities") String tickers);
+
     /**
      * Запрашивает средневзвешенные курсы валютного рынка.
      *
