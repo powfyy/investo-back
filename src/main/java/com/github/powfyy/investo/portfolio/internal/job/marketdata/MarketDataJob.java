@@ -3,13 +3,21 @@ package com.github.powfyy.investo.portfolio.internal.job.marketdata;
 import com.github.powfyy.investo.portfolio.internal.entity.instrument.InstrumentListingEntity;
 import com.github.powfyy.investo.portfolio.internal.integration.CbrClient;
 import com.github.powfyy.investo.portfolio.internal.integration.MoexClient;
+import com.github.powfyy.investo.portfolio.internal.integration.MoexQuotes;
 import com.github.powfyy.investo.portfolio.internal.repository.instrument.InstrumentListingRepository;
+import com.github.powfyy.investo.portfolio.internal.service.InstrumentsAdded;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 /**
@@ -26,13 +34,36 @@ public class MarketDataJob {
     private final CbrClient cbr;
     private final MarketDataStore store;
     private final InstrumentListingRepository listings;
+    private final AsyncTaskExecutor applicationTaskExecutor;
 
     private static final int QUOTE_BATCH_SIZE = 50;
 
     /** Один запрос на группу тикеров сразу для всех режимов торгов. */
     @Scheduled(initialDelayString = "${market-data.initial-delay:0}", fixedDelayString = "${market-data.quotes-delay}")
     public void quotes() {
-        var markets = listings.trackedListings().stream().collect(Collectors.groupingBy(
+        refresh(listings.trackedListings());
+    }
+
+    /**
+     * После коммита даём первой котировке до двух секунд до ответа клиенту.
+     * Загрузка идёт вне контекста завершённой транзакции и может закончиться позже.
+     */
+    @TransactionalEventListener
+    public void onInstrumentsAdded(InstrumentsAdded event) {
+        try {
+            var task = applicationTaskExecutor.submit(() -> refresh(listings.missingQuotes(event.ids())));
+            task.get(2, TimeUnit.SECONDS);
+        } catch (TimeoutException ex) {
+            log.info("Initial MOEX refresh continues in background for {}", event.ids());
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException | RuntimeException ex) {
+            log.warn("Failed to request initial MOEX quotes for {}", event.ids(), ex);
+        }
+    }
+
+    private void refresh(List<InstrumentListingEntity> selected) {
+        var markets = selected.stream().collect(Collectors.groupingBy(
             InstrumentListingEntity::getMarket, Collectors.groupingBy(InstrumentListingEntity::getSecId)));
         markets.forEach((market, byTicker) -> {
             var tickers = byTicker.keySet().stream().sorted().toList();
@@ -41,13 +72,19 @@ public class MarketDataJob {
                 try {
                     var response = moex.quotes(market, String.join(",", batch));
                     var tracked = batch.stream().flatMap(ticker -> byTicker.get(ticker).stream()).toList();
-                    int updated = store.saveQuotes(tracked, response);
+                    int updated = saveBatch(tracked, response);
                     log.info("Updated {} MOEX quotes for {} tickers on {}", updated, batch.size(), market);
                 } catch (RuntimeException ex) {
                     log.error("Failed to refresh MOEX quotes for {} on {}", batch, market, ex);
                 }
             }
         });
+    }
+
+    // Плановая и первоначальная загрузки могут одновременно получить первую цену одного листинга.
+    private synchronized int saveBatch(List<InstrumentListingEntity> tracked,
+                                       MoexQuotes response) {
+        return store.saveQuotes(tracked, response);
     }
 
     /**

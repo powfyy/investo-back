@@ -3,6 +3,7 @@ package com.github.powfyy.investo.portfolio.internal.service;
 import com.github.powfyy.investo.portfolio.internal.entity.portfolio.*;
 import com.github.powfyy.investo.portfolio.internal.repository.portfolio.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -10,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.HashMap;
+import java.util.HashSet;
 
 import static java.math.BigDecimal.ZERO;
 
@@ -24,6 +26,7 @@ public class AccountLedger {
     private final PortfolioTransactionRepository transactions;
     private final PortfolioCashBalanceRepository cash;
     private final PortfolioAssetRepository assets;
+    private final ApplicationEventPublisher events;
 
     /**
      * Применяет операции по времени, при совпадении времени использует порядок записи.
@@ -87,12 +90,19 @@ public class AccountLedger {
                 cash.delete(row);
             }
         }
+        var added = new HashSet<Long>();
         for (var row : positions.values()) {
             if (row.getQuantity().signum() > 0) {
+                if (row.getId() == null) {
+                    added.add(row.getInstrument().getId());
+                }
                 assets.save(row);
             } else if (row.getId() != null) {
                 assets.delete(row);
             }
+        }
+        if (!added.isEmpty()) {
+            events.publishEvent(new InstrumentsAdded(added));
         }
     }
 

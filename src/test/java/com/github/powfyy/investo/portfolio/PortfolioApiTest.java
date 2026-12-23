@@ -1,6 +1,8 @@
 package com.github.powfyy.investo.portfolio;
 
 import com.github.powfyy.investo.IntegrationTest;
+import com.github.powfyy.investo.portfolio.internal.integration.MoexClient;
+import com.github.powfyy.investo.portfolio.internal.integration.MoexQuotes;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,15 +18,17 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {"market-data.enabled=true", "market-data.initial-delay=1h"})
 @AutoConfigureMockMvc
 class PortfolioApiTest extends IntegrationTest {
 
@@ -36,6 +40,8 @@ class PortfolioApiTest extends IntegrationTest {
     private JdbcTemplate db;
     @MockitoBean
     private JwtDecoder decoder;
+    @MockitoBean
+    private MoexClient moex;
 
     private final UUID owner = UUID.randomUUID();
     private String path;
@@ -328,16 +334,48 @@ class PortfolioApiTest extends IntegrationTest {
             """.formatted(UUID.randomUUID(), stock));
     }
 
-    private void quoteStock() {
-        var listing = db.queryForObject("""
+    private long createListing() {
+        return db.queryForObject("""
             insert into instrument_listings(instrument_id, exchange, sec_id, engine, market, board_id,
                 trading_currency, lot_size, is_primary, active, created_date, last_modified_date)
             values (?, 'MOEX', ?, 'stock', 'shares', 'TQBR', 'RUB', 2, true, true, now(), now()) returning id
             """, Long.class, stock, "T" + stock);
+    }
+
+    private void quoteStock() {
+        var listing = createListing();
         db.update("""
             insert into instrument_quotes(listing_id, last_price, quote_time, created_date, last_modified_date)
             values (?, 10, now(), now(), now())
             """, listing);
+    }
+
+    @Test
+    void firstHoldingLoadsQuoteBeforeSummaryAndReusesItForStrategy() throws Exception {
+        createStock();
+        createListing();
+        var ticker = "T" + stock;
+        when(moex.quotes("shares", ticker)).thenReturn(new MoexQuotes(
+            new MoexClient.Table(List.of("SECID", "BOARDID"), List.of(List.of(ticker, "TQBR"))),
+            new MoexClient.Table(List.of("SECID", "BOARDID", "LAST", "SYSTIME"),
+                List.of(List.of(ticker, "TQBR", "12", "2026-12-23 13:15:00")))));
+        operation(first, "OPENING_BALANCE", "\"instrumentId\":" + stock + ",\"quantity\":2,\"price\":10", 201);
+        assertEquals(24, send(get(path + "/summary"), "", 200).get("assetsValue").asInt());
+        stockCategory();
+        verify(moex).quotes("shares", ticker);
+    }
+
+    @Test
+    void unavailableExchangeDoesNotPreventAddingTargetsOrAssets() throws Exception {
+        createStock();
+        createListing();
+        var ticker = "T" + stock;
+        when(moex.quotes("shares", ticker)).thenThrow(new IllegalStateException("MOEX unavailable"));
+        stockCategory();
+        verify(moex).quotes("shares", ticker);
+        operation(first, "TRANSFER_IN", "\"instrumentId\":" + stock + ",\"quantity\":2,\"price\":10", 201);
+        assertEquals(2, send(get(path + "/positions"), "", 200).get(0).get("quantity").asInt());
+        assertEquals(stock.longValue(), send(get(path + "/summary"), "", 200).get("missingQuotes").get(0).asLong());
     }
 
     @Test

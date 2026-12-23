@@ -10,6 +10,7 @@ import com.github.powfyy.investo.rebalancing.api.dto.InstrumentTargetDto;
 import com.github.powfyy.investo.rebalancing.api.dto.PositionTargetDto;
 import com.github.powfyy.investo.rebalancing.api.service.RebalancingService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -27,6 +28,7 @@ import java.util.*;
 public class CategoryService {
 
     private final PortfolioService portfolios;
+    private final ApplicationEventPublisher events;
     private final PortfolioCategoryRepository categories;
     private final InstrumentRepository instruments;
     private final RebalancingService rebalancing;
@@ -100,6 +102,11 @@ public class CategoryService {
         var ids = assignments.stream().map(CategoryInstrument::instrumentId).toList();
         if (!ids.isEmpty() && instruments.countByIdIn(ids) != ids.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Инструмент отсутствует в справочнике");
+        }
+        var added = new HashSet<>(ids);
+        category.getInstruments().forEach(item -> added.remove(item.instrumentId()));
+        if (!added.isEmpty()) {
+            events.publishEvent(new InstrumentsAdded(added));
         }
         category.setPositions(positions);
         category.setInstruments(assignments);
