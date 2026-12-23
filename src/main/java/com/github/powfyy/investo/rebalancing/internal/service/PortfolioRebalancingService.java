@@ -1,5 +1,6 @@
 package com.github.powfyy.investo.rebalancing.internal.service;
 
+import com.github.powfyy.investo.rebalancing.api.dto.AssetDto;
 import com.github.powfyy.investo.rebalancing.api.dto.BudgetDto;
 import com.github.powfyy.investo.rebalancing.api.dto.CategoryImpactDto;
 import com.github.powfyy.investo.rebalancing.api.dto.PositionTargetDto;
@@ -7,6 +8,7 @@ import com.github.powfyy.investo.rebalancing.api.dto.RebalancingProblemDto;
 import com.github.powfyy.investo.rebalancing.api.dto.RebalancingResultDto;
 import com.github.powfyy.investo.rebalancing.api.service.RebalancingService;
 import com.github.powfyy.investo.rebalancing.internal.dto.OptionDto;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
@@ -37,7 +39,6 @@ class PortfolioRebalancingService implements RebalancingService {
     }
 
     /**
-     * {@inheritDoc}
      * <p>
      * Дерево выбранной категории задаёт общую цель для всех счетов одного инструмента.
      * В стоимость портфеля V входят деньги и все позиции, включая недоступные для торговли.
@@ -49,41 +50,59 @@ class PortfolioRebalancingService implements RebalancingService {
      */
     @Override
     public RebalancingResultDto calculate(RebalancingProblemDto problem) {
-        var violations = validator.validate(problem);
+        // Проверка ограничений, заданных аннотациями в DTO
+        Set<ConstraintViolation<RebalancingProblemDto>> violations = validator.validate(problem);
         if (!violations.isEmpty()) {
             throw new ConstraintViolationException(violations);
         }
-        var selected = problem.categories().get(problem.selectedCategoryId());
+
+        // Только цели выбранной категории влияют на подбор сделок
+        List<PositionTargetDto> selected = problem.categories().get(problem.selectedCategoryId());
         if (selected == null) {
             throw new IllegalArgumentException("Выбранная категория отсутствует в портфеле");
         }
-        var targets = new AllocationTargets(selected);
+
+        // Пересчет вложенных целей в доли всего портфеля
+        AllocationTargets targets = new AllocationTargets(selected);
         if (problem.rubRates().getOrDefault("RUB", ONE).compareTo(ONE) != 0) {
             throw new IllegalArgumentException("Курс RUB должен равняться единице");
         }
 
-        var total = ZERO;
-        for (var entry : problem.balances().entrySet()) {
+        // Сначала учитываем деньги на всех счетах в рублях, включая планируемое пополнение
+        BigDecimal total = ZERO;
+        for (Map.Entry<BudgetDto, BigDecimal> entry : problem.balances().entrySet()) {
             total = total.add(entry.getValue().multiply(rate(problem, entry.getKey())));
         }
-        var values = new HashMap<Long, BigDecimal>();
-        var positions = new HashMap<UUID, Set<Long>>();
-        var options = new ArrayList<OptionDto>();
-        for (var asset : problem.assets()) {
-            var budget = asset.budget();
+
+        // Стоимость инструмента суммируем по всем счетам, а сделки подбираем отдельно для каждого счёта
+        HashMap<Long, BigDecimal> values = new HashMap<>();
+        HashMap<UUID, Set<Long>> positions = new HashMap<>();
+        ArrayList<OptionDto> options = new ArrayList<>();
+        for (AssetDto asset : problem.assets()) {
+            BudgetDto budget = asset.budget();
+
+            // Один инструмент может встречаться на разных счетах, но только один раз на каждом
             if (!positions.computeIfAbsent(budget.accountId(), id -> new HashSet<>()).add(asset.instrumentId())) {
                 throw new IllegalArgumentException("Повтор инструмента на одном счёте");
             }
+
+            // Инструменты без индивидуальных целей делят остаток целевой доли своей позиции
             int group = targets.group(asset.instrumentId());
-            var unitRub = asset.price().multiply(rate(problem, budget));
-            var value = asset.quantity().multiply(unitRub);
+            BigDecimal unitRub = asset.price().multiply(rate(problem, budget));
+            BigDecimal value = asset.quantity().multiply(unitRub);
             values.merge(asset.instrumentId(), value, BigDecimal::add);
             total = total.add(value);
+
+            // Даже если сделки запрещены, стоимость актива уже учтена в портфеле
             if (asset.tradable()) {
                 if (!problem.balances().containsKey(budget)) {
                     throw new IllegalArgumentException("Отсутствует бюджет для сделки");
                 }
-                var sellable = problem.allowSelling() ? asset.quantity().divide(asset.lotSize(), 0, RoundingMode.DOWN) : ZERO;
+
+                // Неполный лот остаётся на счёте даже при разрешённой продаже
+                BigDecimal sellable = problem.allowSelling() ? asset.quantity().divide(asset.lotSize(), 0, RoundingMode.DOWN) : ZERO;
+
+                // Цена лота в валюте торгов нужна для проверки бюджета, в рублях — для расчёта отклонения
                 options.add(new OptionDto(asset, asset.lotSize().multiply(asset.price()),
                     asset.lotSize().multiply(unitRub), sellable, group));
             }
@@ -91,12 +110,18 @@ class PortfolioRebalancingService implements RebalancingService {
         if (total.signum() == 0) {
             throw new IllegalArgumentException("Невозможно определить доли пустого портфеля");
         }
-        var plan = new Plan(problem.balances(), targets.gaps(total, values));
+
+        // Начальный план без сделок. Для каждой группы из целевой суммы в рублях вычитаем фактическую
+        Plan plan = new Plan(problem.balances(), targets.gaps(total, values));
+
+        // Поиск плана с меньшей суммой абсолютных отклонений по группам
         switch (problem.mode()) {
             case ANNEALING -> plan = AnnealingSearch.run(options, plan);
             case EXACT -> plan = new ExactSearch().run(options, plan);
         }
-        var impacts = preview(problem, targets, plan, total, values);
+
+        // Оценка одного и того же плана по всем категориям
+        Map<UUID, CategoryImpactDto> impacts = preview(problem, targets, plan, total, values);
         return new RebalancingResultDto(plan.trades(), Map.copyOf(plan.cash), problem.selectedCategoryId(), impacts);
     }
 
@@ -107,19 +132,26 @@ class PortfolioRebalancingService implements RebalancingService {
      */
     private Map<UUID, CategoryImpactDto> preview(RebalancingProblemDto problem, AllocationTargets selected,
                                                 Plan plan, BigDecimal total, Map<Long, BigDecimal> before) {
-        var after = new HashMap<>(before);
+        // Сохраняем исходную оценку для сравнения. Покупки прибавляют стоимость, продажи вычитают
+        HashMap<Long, BigDecimal> after = new HashMap<>(before);
         plan.lots.forEach((option, lots) ->
             after.merge(option.asset().instrumentId(), option.rub().multiply(lots), BigDecimal::add));
-        var impacts = new HashMap<UUID, CategoryImpactDto>();
+
+        // Для каждой категории заново распределяем стоимость инструментов по её целевым группам
+        HashMap<UUID, CategoryImpactDto> impacts = new HashMap<>();
         problem.categories().forEach((id, tree) -> {
-            var targets = id.equals(problem.selectedCategoryId()) ? selected : new AllocationTargets(tree);
-            var missing = targets.missingInstruments(before, after);
+            AllocationTargets targets = id.equals(problem.selectedCategoryId()) ? selected : new AllocationTargets(tree);
+
+            // Если категория не охватывает все бумаги до и после сделок, указываем, каких инструментов не хватает
+            List<Long> missing = targets.missingInstruments(before, after);
             if (!missing.isEmpty()) {
                 impacts.put(id, new CategoryImpactDto(null, null, null, missing));
                 return;
             }
-            var initial = Plan.error(targets.gaps(total, before)).divide(total, 12, RoundingMode.HALF_UP);
-            var result = Plan.error(targets.gaps(total, after)).divide(total, 12, RoundingMode.HALF_UP);
+
+            // Делим отклонения в рублях на стоимость портфеля. Положительное изменение означает ухудшение
+            BigDecimal initial = Plan.error(targets.gaps(total, before)).divide(total, 12, RoundingMode.HALF_UP);
+            BigDecimal result = Plan.error(targets.gaps(total, after)).divide(total, 12, RoundingMode.HALF_UP);
             impacts.put(id, new CategoryImpactDto(initial, result, result.subtract(initial), List.of()));
         });
         return Map.copyOf(impacts);
@@ -130,10 +162,11 @@ class PortfolioRebalancingService implements RebalancingService {
      * и не даёт права оплачивать сделку деньгами из другой валюты.
      */
     private BigDecimal rate(RebalancingProblemDto problem, BudgetDto budget) {
+        // Для рублёвого бюджета курс всегда равен единице, даже если RUB отсутствует в таблице курсов
         if ("RUB".equals(budget.currency())) {
             return ONE;
         }
-        var rate = problem.rubRates().get(budget.currency());
+        BigDecimal rate = problem.rubRates().get(budget.currency());
         if (rate == null) {
             throw new IllegalArgumentException("Нет курса " + budget.currency());
         }

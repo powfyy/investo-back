@@ -18,7 +18,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
 
-/** Управляет деревьями стратегии независимо от фактических остатков и журнала операций. */
+/**
+ * Управляет деревьями стратегии независимо от фактических остатков и журнала операций.
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -64,7 +66,9 @@ public class CategoryService {
         categories.delete(category(portfolioId, categoryId));
     }
 
-    /** Загружает позиции и инструменты из одного согласованного снимка БД. */
+    /**
+     * Загружает позиции и инструменты из одного согласованного снимка БД.
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public CategoryTreeDto positions(UUID owner, UUID portfolioId, UUID categoryId) {
         portfolios.owned(owner, portfolioId);
@@ -102,8 +106,10 @@ public class CategoryService {
         return tree(category);
     }
 
-    /** Все деревья принадлежат одному проверенному портфелю. Пустые категории ещё не задают стратегию. */
-    Map<UUID, List<PositionTargetDto>> strategies(UUID owner, UUID portfolioId) {
+    /**
+     * Все деревья принадлежат одному проверенному портфелю. Пустые категории ещё не задают стратегию.
+     */
+    Map<UUID, List<PositionTargetDto>> getStrategies(UUID owner, UUID portfolioId) {
         portfolios.owned(owner, portfolioId);
         var result = new LinkedHashMap<UUID, List<PositionTargetDto>>();
         for (var category : categories.findAllByPortfolioIdOrderByNameAscIdAsc(portfolioId)) {
@@ -115,7 +121,7 @@ public class CategoryService {
     private List<PositionTargetDto> targets(CategoryTreeDto tree) {
         return tree.positions().stream().map(p -> new PositionTargetDto(p.id(), p.parentId(),
             p.targetShare(), p.instruments().stream()
-                .map(i -> new InstrumentTargetDto(i.instrumentId(), i.targetShare())).toList())).toList();
+            .map(i -> new InstrumentTargetDto(i.instrumentId(), i.targetShare())).toList())).toList();
     }
 
     private PortfolioCategoryEntity category(UUID portfolioId, UUID categoryId) {
